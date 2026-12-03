@@ -2,7 +2,7 @@
 **Candidate Name:** Arindam Banerjee
 **Institution & Roll Identifier:** VIT Vellore | 23BKT0034
 **GitHub Repository Link:** https://github.com/arindam199/wealthpilot
-**Vercel Live Project Link:** https://wealthpilot-beta.vercel.app/
+**Vercel Live Project Link:** https://wealthpilot-jp35gqrly-arindam6.vercel.app/
 **Backend API Link:** https://wealthpilot-api-production.up.railway.app
 **Target Commit Hash:** 03e51accfab2214faef148a2ba9e3e0fd9e57f74
 
