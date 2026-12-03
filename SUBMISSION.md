@@ -50,7 +50,7 @@ At 10× scale (500+ clients), single-process solving saturates CPU and SQLite li
 
 ## 8. AI Assistance Audit Log
 
-I primarily developed WealthPilot myself, including its core architecture, multi-agent workflow, portfolio optimization, risk calculations, and compliance logic. I used Antigravity AI (Gemini) as a supporting tool for scaffolding some FastAPI routes, ORM models, React views, Docker configuration, and initial test structures.
+I primarily developed WealthPilot myself, including its core architecture, multi-agent workflow, portfolio optimization, risk calculations, and compliance logic. I used Antigravity AI as a supporting tool for scaffolding some FastAPI routes, ORM models, React views, Docker configuration, and initial test structures.
 
 During development, I reviewed and tested the generated code and identified two important issues:
 
