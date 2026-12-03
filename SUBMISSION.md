@@ -2,7 +2,7 @@
 **Candidate Name:** Arindam Banerjee
 **Institution & Roll Identifier:** VIT Vellore | 23BKT0034
 **GitHub Repository Link:** https://github.com/arindam199/wealthpilot
-**Target Commit Hash:** [Final Commit SHA on main — verify via `git rev-parse HEAD`]
+**Target Commit Hash:** d04a1adffbd525d08a32c48f8839abb2e5297ade
 
 ## 1. Problem Definition
 Managing 50 independent client portfolios over a 24-month horizon requires continuous market analytics, constrained optimization, risk monitoring, and deterministic policy enforcement so zero prohibited assets, limit breaches, or negative-cash executions occur—even when market regimes shift or autonomous agents propose conflicting trades.
