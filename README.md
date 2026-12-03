@@ -43,7 +43,16 @@ Measured across **50 distinct client accounts × 504 trading days** (`2024-01-02
 
 ## One-Command Execution
 
-### Option 1 — Docker Compose (Full Stack: PostgreSQL + Redis + FastAPI + React UI)
+### Automated Evaluation Routine (Completes End-to-End in ~25s)
+```bash
+# Using Make (Linux / macOS)
+make run
+
+# Or using Docker (runs full pytest invariant suite + 50-client 24-month simulation)
+docker build -t wealthpilot . && docker run --rm wealthpilot
+```
+
+### Full-Stack Web App (PostgreSQL + Redis + FastAPI + React UI)
 ```bash
 docker compose up --build
 ```

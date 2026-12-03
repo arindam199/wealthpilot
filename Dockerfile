@@ -17,4 +17,4 @@ COPY README.md SUBMISSION.md ./
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "pytest -q && python -m src.main simulate --days 504 && uvicorn src.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "pytest -q && python -m src.main simulate --days 504"]
