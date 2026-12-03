@@ -7,48 +7,55 @@
 **Target Commit Hash:** 03e51accfab2214faef148a2ba9e3e0fd9e57f74
 
 ## 1. Problem Definition
-WealthPilot autonomously manages 50 distinct client accounts over a simulated two-year horizon (504 trading days). Rather than recommending stocks via chat, it acts as a full portfolio engine: ingesting prices, sizing allocations, monitoring risk, modeling fees and slippage, and executing simulated trades. Each client has an Investment Policy Statement (IPS) defining capital, risk tolerance, equity caps, bond/cash floors, single-asset and sector limits, banned sectors (Tobacco, Gambling, Alcohol, Weapons, Fossil Fuel), and restricted assets. The core challenge is guaranteeing zero compliance breaches despite market crashes, agent errors, missing prices, or concurrent trades.
+WealthPilot autonomously manages 50 client accounts over two years (504 trading days) as a full portfolio engine—ingesting prices, sizing weights, tracking risk, modeling fees/slippage, and executing trades. Each IPS defines capital, risk tier, equity caps, bond/cash floors, single-asset and sector caps, banned sectors (Tobacco, Gambling, Alcohol, Weapons, Fossil Fuel), and restricted assets, requiring zero breaches despite crashes, faults, missing prices, or concurrent trades.
 
 ## 2. Solution Approach with Use Case
-WealthPilot executes four stages:
-1. **Client Setup:** Manage profiles and IPS limits via the UI or `clients.csv`.
-2. **Market Processing:** Deduplicate prices, quarantine missing ticks, and compute returns and covariance.
-3. **Multi-Agent Loop:** Every 21 days (or near drift/drawdown limits), `ResearchAgent` estimates returns/trends, `PortfolioAgent` checks drift/drawdowns, `OptimizationAgent` optimizes weights, and `RiskAgent` checks volatility, VaR, and concentration.
-4. **Compliance Gate:** Orders pass through `TradeGate` and `ComplianceValidator` before persistence.
+WealthPilot runs four stages:
+1. **Setup:** Manage profiles and IPS limits via UI or `clients.csv`.
+2. **Market Processing:** Deduplicate prices, quarantine missing ticks, compute returns and covariance.
+3. **Multi-Agent Loop:** Every 21 days (or near drift/drawdown limits), `ResearchAgent`, `PortfolioAgent`, `OptimizationAgent`, and `RiskAgent` evaluate returns, drift, weights, volatility, VaR, and concentration.
+4. **Compliance Gate:** `TradeGate` and `ComplianceValidator` approve or block orders before persistence.
 
-Deterministic math solvers replace LLMs in trading and compliance to eliminate hallucinations and guarantee fast, reproducible, auditable decisions over a safe four-regime synthetic market.
+Deterministic solvers replace LLMs for allocations and compliance to ensure fast, auditable decisions over a four-regime synthetic market.
 
 ## 3. User Interface Design
-An 8-page React, Vite, Tailwind CSS, and Recharts console backed by FastAPI (live on Vercel and Railway):
-- **Overview:** AUM, clients, trade counts, Sharpe, drawdown, breaches, AUM curve, and profile breakdown.
-- **Clients:** Searchable client and IPS CRUD.
-- **Portfolios:** Holdings vs. target weights, IPS guardrails, and live optimize/rebalance actions.
-- **Agents:** Agent execution status and failure logs.
-- **Risk:** Volatility, drawdown, 95% VaR, HHI concentration, and sector exposure.
-- **Trades:** Manual order testing through `TradeGate` and CSV export.
-- **Compliance:** Approved/rejected/quarantined audit ledger with CSV/JSON exports.
-- **Simulation:** Live start, pause, resume, and reset controls.
+Eight-page React, Vite, Tailwind CSS, and Recharts console backed by FastAPI:
+- **Overview:** AUM, clients, trades, Sharpe, drawdown, breaches, AUM/profile charts.
+- **Clients:** Searchable client/IPS CRUD.
+- **Portfolios:** Holdings vs. targets, IPS guardrails, optimize/rebalance actions.
+- **Agents:** Execution and error logs.
+- **Risk:** Volatility, drawdown, 95% VaR, HHI, sector chart.
+- **Trades:** Manual `TradeGate` testing and CSV export.
+- **Compliance:** Audit ledger (`APPROVED`/`REJECTED`/`QUARANTINED`) with CSV/JSON exports.
+- **Simulation:** Start, pause, resume, reset controls.
 
 ## 4. System Architecture & Technical Approach
-`OptimizationAgent` solves constrained Mean-Variance Optimization maximizing expected return minus risk-adjusted variance subject to: weights sum to 100%, no shorting, 0% on banned sectors/assets, single-asset and sector caps, tighter drawdown equity limits, bond/cash floors, and volatility ceilings (with safety buffers). `RiskAgent` verifies volatility, HHI concentration, and 95% daily VaR.
+`OptimizationAgent` maximizes expected return minus risk-adjusted variance subject to: weights sum to 100%, long-only, 0% on banned sectors/assets, single-asset/sector caps, tighter drawdown equity caps, bond/cash floors, and volatility ceilings with safety cushions. `RiskAgent` checks volatility, HHI, and 95% daily VaR.
 
-`MarketDataProcessor` uses Pandas, NumPy, and `scikit-learn` Ledoit-Wolf shrinkage (126-day lookback). `OptimizationAgent` runs SciPy SLSQP with exact analytical Jacobians and a baseline fallback. Thirteen SQLAlchemy tables store state (PostgreSQL in Docker, SQLite locally) with optional Redis caching.
+`MarketDataProcessor` uses Pandas, NumPy, and `scikit-learn` Ledoit-Wolf shrinkage (126-day window). `OptimizationAgent` runs SciPy SLSQP with analytical Jacobians and a baseline fallback across 13 SQLAlchemy tables (PostgreSQL/SQLite) plus optional Redis cache.
 
 ## 5. Invariants, Concurrency & Edge Conditions
-Six invariants hold: zero compliance breaches; weights sum to 100% with non-negative cash and no shorting; zero restricted assets/sectors in holdings; every executed order has an `APPROVED` compliance log; duplicate order IDs are rejected; and per-client thread locks serialize concurrent cash spending.
+Six invariants hold: zero breaches; weights sum to 100% with non-negative cash and no shorting; no banned sectors/assets held; executed orders map to `APPROVED` logs; duplicate order IDs rejected; per-client locks serialize cash spending.
 
-Automated `pytest` and `Hypothesis` suites verify missing prices and compliance outages (`QUARANTINED`), duplicates, banned assets/sectors, concentration/equity breaches, low cash, 4-thread race contention, crashed agents, and 80 fuzz cases.
+`pytest` and `Hypothesis` test missing prices and compliance outages (`QUARANTINED`), duplicates, banned assets/sectors, concentration/equity breaches, low cash, 4-thread races, agent crashes, and 80 fuzz cases.
 
 ## 6. Empirical Benchmarks & Performance Metrics
-**Environment:** Windows 11, Python 3.14.7, 12 logical CPUs, SQLite WAL, pinned dependencies, 50 clients, 19 assets, 504 days (`seed=42`, four market regimes).
-**Results:** Completed in **9.29s** (**185.76 ms/portfolio**) with **8,127** approved trades, **1,593** rejections, **0 compliance breaches**, **+2.71%** return (**1.35% CAGR**), **7.34%** volatility, **10.12%** max drawdown, **0.762%** daily 95% VaR, **-0.598** Sharpe (vs. 6% risk-free hurdle across defensive bond-heavy accounts), ₹10.06L fees, and ₹10.50L slippage. `pytest -q`: **9/9 passed** in **13.08s**.
+**Environment:** Windows 11, Python 3.14.7, 12 CPUs, SQLite WAL, pinned dependencies, 50 clients, 19 assets, 504 days (`seed=42`, four regimes).
+**Results:** Finished in **9.29s** (**185.76 ms/portfolio**), **8,127** approved trades, **1,593** rejections, **0 compliance breaches**, **+2.71%** return (**1.35% CAGR**), **7.34%** volatility, **10.12%** max drawdown, **0.762%** daily 95% VaR, **-0.598** Sharpe (vs. 6% risk-free rate), ₹10.06L fees, ₹10.50L slippage. `pytest -q`: **9/9 passed**.
 
 ## 7. Trade-Off Analysis & Scalability Limits
-Trade-offs: batched performance commits cut disk I/O; optimizer safety margins plus a 0.25% fee cushion stop drift breaches; in-memory price matrices avoid repeated DB reads.
+Trade-offs: batched performance commits cut disk I/O; safety buffers plus a 0.25% fee cushion stop drift breaches; in-memory price matrices avoid DB queries.
 
-At 10× scale (500+ clients), single-process optimization saturates CPU and SQLite limits concurrent writes. Remediation: shard tasks across Celery + Redis workers, use Redis distributed locks, and run partitioned PostgreSQL behind PgBouncer with Redis caching.
+At 10× scale (500+ clients), single-process solving saturates CPU and SQLite limits writes. Remediation: Celery + Redis workers, Redis distributed locks, partitioned PostgreSQL with PgBouncer, and Redis caching.
 
 ## 8. AI Assistance Audit Log
-Antigravity AI (Gemini) scaffolded FastAPI routes, ORM models, React views, Docker files, and tests, with math and compliance logic manually audited.
 
-Two AI-generated bugs were fixed: (1) missing analytical Jacobians forced slow finite-difference gradients (`31.0s` for 25 days → exact matrix Jacobians cut 504 days to `9.29s`); (2) alphabetical buys bought stocks before bonds without a fee buffer, draining cash (`INSUFFICIENT_CASH` on bond floors) → bond-first ordering with a 25 bps fee buffer and drift triggers achieved `0` breaches.
+I primarily developed WealthPilot myself, including its core architecture, multi-agent workflow, portfolio optimization, risk calculations, and compliance logic. I used Antigravity AI (Gemini) as a supporting tool for scaffolding some FastAPI routes, ORM models, React views, Docker configuration, and initial test structures.
+
+During development, I reviewed and tested the generated code and identified two important issues:
+
+**1. Portfolio Optimization Performance:** The initial optimizer lacked analytical Jacobians, causing SciPy to use slower numerical gradient calculations. I identified this performance issue and implemented exact matrix-based analytical Jacobians. This improved performance from 31 seconds for 25 simulation days to 9.29 seconds for the complete 504-day simulation.
+
+**2. Trade Execution and Cash Management:** The initial order-generation logic sorted purchases alphabetically, causing stock purchases to happen before bond purchases without reserving enough cash for fees and slippage. This resulted in bond orders failing with `INSUFFICIENT_CASH`. I corrected the order priority by purchasing bonds first, added a 25 bps cash buffer, and introduced drift-based rebalancing triggers. These changes helped achieve zero compliance breaches.
+
+Overall, AI assisted with parts of the initial development, but I handled the core engineering logic, reviewed the implementation, identified bugs, and made the necessary corrections.
