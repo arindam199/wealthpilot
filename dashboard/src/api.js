@@ -1,4 +1,5 @@
 const STORAGE_KEY = "wealthpilot_api_url";
+const DEFAULT_CLOUD_API = "https://wealthpilot-api-production.up.railway.app";
 
 function normalizeBaseUrl(raw) {
   return String(raw || "").trim().replace(/\/+$/, "");
@@ -24,7 +25,12 @@ export function getApiBaseUrl() {
       // Fall back to build-time VITE_API_URL.
     }
   }
-  return normalizeBaseUrl(import.meta.env.VITE_API_URL || "");
+  const envUrl = normalizeBaseUrl(import.meta.env.VITE_API_URL || "");
+  if (envUrl) return envUrl;
+  if (typeof window !== "undefined" && /\.vercel\.app$/i.test(window.location.hostname)) {
+    return DEFAULT_CLOUD_API;
+  }
+  return "";
 }
 
 export function setApiBaseUrl(url) {
