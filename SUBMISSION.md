@@ -7,7 +7,7 @@
 **Target Commit Hash:** 03e51accfab2214faef148a2ba9e3e0fd9e57f74
 
 ## 1. Problem Definition
-WealthPilot autonomously manages 50 client accounts over two years (504 trading days) as a full portfolio engine—ingesting prices, sizing weights, tracking risk, modeling fees/slippage, and executing trades. Each IPS defines capital, risk tier, equity caps, bond/cash floors, single-asset and sector caps, banned sectors (Tobacco, Gambling, Alcohol, Weapons, Fossil Fuel), and restricted assets, requiring zero breaches despite crashes, faults, missing prices, or concurrent trades.
+WealthPilot autonomously manages 50 client accounts across a 504-step synthetic market replay, built and simulated within a focused 1–2 day engineering sprint. It runs as a full portfolio engine—ingesting prices, sizing weights, tracking risk, modeling fees/slippage, and executing trades. Each IPS defines capital, risk tier, equity caps, bond/cash floors, single-asset and sector caps, banned sectors (Tobacco, Gambling, Alcohol, Weapons, Fossil Fuel), and restricted assets, requiring zero breaches despite crashes, faults, missing prices, or concurrent trades.
 
 ## 2. Solution Approach with Use Case
 WealthPilot runs four stages:
@@ -40,8 +40,8 @@ Six invariants hold: zero breaches; weights sum to 100% with non-negative cash a
 `pytest` and `Hypothesis` test missing prices and compliance outages (`QUARANTINED`), duplicates, banned assets/sectors, concentration/equity breaches, low cash, 4-thread races, agent crashes, and 80 fuzz cases.
 
 ## 6. Empirical Benchmarks & Performance Metrics
-**Environment:** Windows 11, Python 3.14.7, 12 CPUs, SQLite WAL, pinned dependencies, 50 clients, 19 assets, 504 days (`seed=42`, four regimes).
-**Results:** Finished in **9.29s** (**185.76 ms/portfolio**), **8,127** approved trades, **1,593** rejections, **0 compliance breaches**, **+2.71%** return (**1.35% CAGR**), **7.34%** volatility, **10.12%** max drawdown, **0.762%** daily 95% VaR, **-0.598** Sharpe (vs. 6% risk-free rate), ₹10.06L fees, ₹10.50L slippage. `pytest -q`: **9/9 passed**.
+**Environment:** Windows 11, Python 3.14.7, 12 CPUs, SQLite WAL, pinned dependencies, 50 clients, 19 assets, 504 market steps (`seed=42`, four regimes), completed in a 1–2 day build sprint.
+**Results:** Finished the 504-step replay in **9.29s** (**185.76 ms/portfolio**), **8,127** approved trades, **1,593** rejections, **0 compliance breaches**, **+2.71%** return (**1.35% CAGR**), **7.34%** volatility, **10.12%** max drawdown, **0.762%** daily 95% VaR, **-0.598** Sharpe (vs. 6% risk-free rate), ₹10.06L fees, ₹10.50L slippage. `pytest -q`: **9/9 passed**.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 Trade-offs: batched performance commits cut disk I/O; safety buffers plus a 0.25% fee cushion stop drift breaches; in-memory price matrices avoid DB queries.
