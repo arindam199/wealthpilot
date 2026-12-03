@@ -30,7 +30,7 @@ import {
   YAxis,
   Legend,
 } from "recharts";
-import { api, formatINR } from "./api.js";
+import { api, formatINR, getApiBaseUrl, setApiBaseUrl } from "./api.js";
 import { KpiCard, StatusBadge } from "./components/UiParts.jsx";
 
 const NAV_ITEMS = [
@@ -78,6 +78,8 @@ export default function App() {
   const [agentLogs, setAgentLogs] = useState({ summary: {}, logs: [] });
   const [simStatus, setSimStatus] = useState(null);
   const [banner, setBanner] = useState(null);
+  const [backendError, setBackendError] = useState("");
+  const [apiUrlInput, setApiUrlInput] = useState(() => getApiBaseUrl());
 
   // Filters & Modals
   const [clientQuery, setClientQuery] = useState("");
@@ -131,11 +133,13 @@ export default function App() {
         api.getSimStatus(),
         api.getAssets(),
       ]);
-      setOverview(ov);
-      setClients(cl);
-      setSimStatus(st);
-      setAssets(as);
+      setBackendError("");
+      setOverview(ov && typeof ov === "object" ? ov : null);
+      setClients(Array.isArray(cl) ? cl : []);
+      setSimStatus(st && typeof st === "object" ? st : null);
+      setAssets(Array.isArray(as) ? as : []);
     } catch (err) {
+      setBackendError(err.message || "Backend API unreachable");
       showToast(err.message, "bad");
     }
   }, []);
@@ -144,9 +148,10 @@ export default function App() {
     if (!cid) return;
     try {
       const [pf, rk] = await Promise.all([api.getPortfolio(cid), api.getRisk(cid)]);
-      setPortfolio(pf);
-      setRiskData(rk);
+      setPortfolio(pf && typeof pf === "object" ? pf : null);
+      setRiskData(rk && typeof rk === "object" ? rk : null);
     } catch (err) {
+      if (err.isBackendUnavailable) setBackendError(err.message);
       showToast(err.message, "bad");
     }
   }, []);
@@ -158,13 +163,30 @@ export default function App() {
         api.getComplianceLogs(compFilter),
         api.getAgentLogs(agentFilter),
       ]);
-      setTrades(tr);
-      setCompliance(cp);
-      setAgentLogs(ag);
+      setTrades({
+        proposed: Array.isArray(tr?.proposed) ? tr.proposed : [],
+        executed: Array.isArray(tr?.executed) ? tr.executed : [],
+        transactions: Array.isArray(tr?.transactions) ? tr.transactions : [],
+      });
+      setCompliance({
+        summary: cp?.summary || {},
+        logs: Array.isArray(cp?.logs) ? cp.logs : [],
+      });
+      setAgentLogs({
+        summary: ag?.summary || {},
+        logs: Array.isArray(ag?.logs) ? ag.logs : [],
+      });
     } catch (err) {
+      if (err.isBackendUnavailable) setBackendError(err.message);
       showToast(err.message, "bad");
     }
   }, [compFilter, agentFilter]);
+
+  const handleConnectBackend = async (nextUrl) => {
+    const applied = setApiBaseUrl(nextUrl);
+    setApiUrlInput(applied);
+    await Promise.all([refreshCore(), refreshClientDetails(selectedClientId), refreshLedgers()]);
+  };
 
   useEffect(() => {
     refreshCore();
@@ -286,7 +308,7 @@ export default function App() {
     }
   };
 
-  const filteredClients = clients.filter((c) =>
+  const filteredClients = (Array.isArray(clients) ? clients : []).filter((c) =>
     `${c.client_id} ${c.name} ${c.risk_profile} ${c.objective}`.toLowerCase().includes(clientQuery.toLowerCase())
   );
 
@@ -370,6 +392,51 @@ export default function App() {
           </div>
         </header>
 
+        {backendError && (
+          <div className="mb-5 rounded-xl border border-amber-500/40 bg-amber-950/25 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-sm font-bold text-amber-200">
+                  Backend API Not Connected
+                </div>
+                <p className="mt-0.5 text-xs text-slate-300">
+                  {backendError}
+                </p>
+              </div>
+              <StatusBadge status="DISCONNECTED" />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="url"
+                value={apiUrlInput}
+                onChange={(e) => setApiUrlInput(e.target.value)}
+                placeholder="https://your-fastapi-backend.up.railway.app or http://127.0.0.1:8000"
+                className="flex-1 min-w-[240px] rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100"
+              />
+              <button
+                type="button"
+                onClick={() => handleConnectBackend(apiUrlInput)}
+                className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+              >
+                Connect API
+              </button>
+              <button
+                type="button"
+                onClick={() => handleConnectBackend("")}
+                className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+              >
+                Reset
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Full local app: run FastAPI locally and open{" "}
+              <code className="text-sky-300">http://localhost:8000</code>. For Vercel production, deploy the root{" "}
+              <code className="text-sky-300">Dockerfile</code> to Railway/Render and set{" "}
+              <code className="text-sky-300">VITE_API_URL</code> (or paste the HTTPS URL above).
+            </p>
+          </div>
+        )}
+
         {banner && (
           <div
             className={`mb-4 rounded-lg border px-4 py-2.5 text-sm ${
@@ -385,23 +452,30 @@ export default function App() {
         )}
 
         {/* PAGE 1: OVERVIEW */}
+        {page === "overview" && !overview && (
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-6 text-sm text-slate-300">
+            {backendError
+              ? "Waiting for a connected FastAPI backend to load AUM, client portfolios, and simulation metrics."
+              : "Loading WealthPilot overview analytics..."}
+          </div>
+        )}
         {page === "overview" && overview && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <KpiCard
                 label="Total AUM"
-                value={formatINR(overview.total_aum)}
-                sub={`Init ${formatINR(overview.initial_total_capital)} (${overview.aggregate_return_pct >= 0 ? "+" : ""}${overview.aggregate_return_pct}%)`}
+                value={formatINR(overview.total_aum ?? 0)}
+                sub={`Init ${formatINR(overview.initial_total_capital ?? 0)} (${(overview.aggregate_return_pct ?? 0) >= 0 ? "+" : ""}${overview.aggregate_return_pct ?? 0}%)`}
               />
               <KpiCard
                 label="Active Clients"
-                value={overview.active_clients}
+                value={overview.active_clients ?? 0}
                 sub="Distinct IPS mandates"
               />
               <KpiCard
                 label="Executed Trades"
-                value={overview.executed_trades.toLocaleString()}
-                sub={`Approved: ${overview.approved_trades} • Rejected: ${overview.rejected_trades}`}
+                value={(overview.executed_trades ?? 0).toLocaleString()}
+                sub={`Approved: ${overview.approved_trades ?? 0} • Rejected: ${overview.rejected_trades ?? 0}`}
               />
               <KpiCard
                 label="Aggregate Sharpe / DD"
@@ -410,9 +484,9 @@ export default function App() {
               />
               <KpiCard
                 label="Compliance Breaches"
-                value={overview.compliance_breaches}
-                sub={overview.compliance_breaches === 0 ? "Zero Policy Violations" : "Violation Alert"}
-                tone={overview.compliance_breaches === 0 ? "ok" : "bad"}
+                value={overview.compliance_breaches ?? 0}
+                sub={(overview.compliance_breaches ?? 0) === 0 ? "Zero Policy Violations" : "Violation Alert"}
+                tone={(overview.compliance_breaches ?? 0) === 0 ? "ok" : "bad"}
               />
             </div>
 
@@ -560,6 +634,11 @@ export default function App() {
         )}
 
         {/* PAGE 3: PORTFOLIO MANAGEMENT */}
+        {page === "portfolio" && !portfolio && (
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-6 text-sm text-slate-300">
+            Connect to the FastAPI backend to inspect client holdings, run MVO optimization, and trigger rebalances.
+          </div>
+        )}
         {page === "portfolio" && portfolio && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4">
@@ -781,6 +860,11 @@ export default function App() {
         )}
 
         {/* PAGE 5: RISK MANAGEMENT */}
+        {page === "risk" && !riskData && (
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-6 text-sm text-slate-300">
+            Connect to the FastAPI backend to view client volatility, drawdown, 95% VaR, and sector concentration metrics.
+          </div>
+        )}
         {page === "risk" && riskData && (
           <div className="space-y-6">
             <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4">

@@ -34,3 +34,36 @@ export function StatusBadge({ status }) {
     </span>
   );
 }
+
+export class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+          <div className="max-w-lg w-full rounded-xl border border-rose-500/40 bg-slate-900 p-6 space-y-3">
+            <h1 className="text-lg font-bold text-rose-300">WealthPilot UI Error</h1>
+            <p className="text-xs font-mono text-slate-300 break-words">
+              {String(this.state.error?.message || this.state.error)}
+            </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+            >
+              Reload Dashboard
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}

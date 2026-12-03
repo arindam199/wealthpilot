@@ -1,24 +1,95 @@
-const BASE = import.meta.env.VITE_API_URL || "";
+const STORAGE_KEY = "wealthpilot_api_url";
+
+function normalizeBaseUrl(raw) {
+  return String(raw || "").trim().replace(/\/+$/, "");
+}
+
+if (typeof window !== "undefined") {
+  try {
+    const paramUrl = new URLSearchParams(window.location.search).get("api");
+    if (paramUrl && /^https?:\/\//i.test(paramUrl.trim())) {
+      window.localStorage.setItem(STORAGE_KEY, normalizeBaseUrl(paramUrl));
+    }
+  } catch {
+    // Ignore storage/URL errors in restricted browser contexts.
+  }
+}
+
+export function getApiBaseUrl() {
+  if (typeof window !== "undefined") {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) return normalizeBaseUrl(saved);
+    } catch {
+      // Fall back to build-time VITE_API_URL.
+    }
+  }
+  return normalizeBaseUrl(import.meta.env.VITE_API_URL || "");
+}
+
+export function setApiBaseUrl(url) {
+  if (typeof window === "undefined") return "";
+  const cleaned = normalizeBaseUrl(url);
+  try {
+    if (cleaned) {
+      window.localStorage.setItem(STORAGE_KEY, cleaned);
+    } else {
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota/privacy mode failures.
+  }
+  return cleaned;
+}
 
 async function req(path, options = {}) {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    ...options,
-  });
+  const base = getApiBaseUrl();
+  let res;
+  try {
+    res = await fetch(`${base}${path}`, {
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...options,
+    });
+  } catch (networkErr) {
+    const err = new Error(
+      `Cannot reach backend API${base ? ` (${base})` : ""}. ${networkErr?.message || "Network error."}`
+    );
+    err.isBackendUnavailable = true;
+    throw err;
+  }
+
+  const contentType = (res.headers.get("content-type") || "").toLowerCase();
   const text = await res.text();
   let data = null;
+  let parsedJson = false;
   try {
-    data = text ? JSON.parse(text) : null;
+    if (text) {
+      data = JSON.parse(text);
+      parsedJson = true;
+    }
   } catch {
     data = { detail: text };
   }
+
   if (!res.ok) {
-    throw new Error(data?.detail || `HTTP ${res.status}`);
+    const msg = parsedJson ? data?.detail || `HTTP ${res.status}` : `HTTP ${res.status} from API`;
+    const err = new Error(msg);
+    if (res.status >= 500 || !parsedJson) err.isBackendUnavailable = true;
+    throw err;
+  }
+
+  if (text && (!parsedJson || (contentType && !contentType.includes("json")))) {
+    const err = new Error(
+      "Backend API is not connected at this URL (received web page HTML instead of JSON). Set VITE_API_URL or connect a running FastAPI server."
+    );
+    err.isBackendUnavailable = true;
+    throw err;
   }
   return data;
 }
 
 export const api = {
+  health: () => req("/api/health"),
   getOverview: () => req("/api/analytics/overview"),
   getClients: () => req("/api/clients"),
   createClient: (body) => req("/api/clients", { method: "POST", body: JSON.stringify(body) }),
