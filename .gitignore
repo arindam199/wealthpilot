@@ -1,0 +1,16 @@
+.venv/
+venv/
+dashboard/node_modules/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.hypothesis/
+*.db
+*.db-*
+*.sqlite3
+output/
+.env
+.DS_Store
+Thumbs.db

@@ -1,0 +1,20 @@
+asset_id,name,asset_type,sector,tx_cost_bps,slippage_bps,liquidity_score
+EQ_HDFC_BNK,HDFC Banking Equity,Equity,Banking,5.0,5.0,0.98
+EQ_TCS_TECH,TCS IT Services Equity,Equity,Technology,5.0,5.0,0.97
+EQ_SUN_HLTH,Sun Pharma Healthcare,Equity,Healthcare,5.0,5.0,0.95
+EQ_INFRA_CON,Titan Consumer & Infra,Equity,Consumer,5.0,5.0,0.94
+EQ_ITC_TOBC,ITC Tobacco Conglomerate,Equity,Tobacco,5.0,5.0,0.96
+EQ_DELTA_GAM,Delta Gaming & Casino,Equity,Gambling,5.0,5.0,0.85
+EQ_UBL_ALCO,United Breweries Alcohol,Equity,Alcohol,5.0,5.0,0.9
+EQ_OIL_FOSS,Coal & Fossil Energy,Equity,FossilFuel,5.0,5.0,0.93
+EQ_HAL_WEAP,Defence & Weapons Corp,Equity,Weapons,5.0,5.0,0.91
+ETF_NIFTY50,Nifty 50 Index ETF,ETF,BroadIndex,5.0,5.0,0.99
+ETF_TECH_IND,India Digital Tech ETF,ETF,Technology,5.0,5.0,0.96
+GBOND_10Y,GOI 10Y Benchmark G-Sec,GovBond,Sovereign,2.0,2.5,0.99
+GBOND_5Y,GOI 5Y Short Gilt Bond,GovBond,Sovereign,2.0,2.5,0.99
+GBOND_2Y,GOI 2Y Treasury Note,GovBond,Sovereign,2.0,2.5,0.99
+CBOND_AAA,AAA Institutional Corp Bond,CorpBond,FixedIncomeCorp,2.0,2.5,0.95
+CBOND_PSU,AAA PSU Infra Bond,CorpBond,FixedIncomeCorp,2.0,2.5,0.96
+CBOND_AA,AA Yield Corp Bond,CorpBond,FixedIncomeCorp,2.0,2.5,0.91
+GOLD_SOV,Sovereign Gold ETF,Gold,PreciousMetals,2.0,2.5,0.97
+CASH_LIQUID,Liquid Overnight Treasury,Cash,MoneyMarket,0.0,0.0,1.0
