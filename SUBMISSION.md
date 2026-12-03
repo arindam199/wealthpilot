@@ -7,27 +7,19 @@
 **Target Commit Hash:** 03e51accfab2214faef148a2ba9e3e0fd9e57f74
 
 ## 1. Problem Definition
-WealthPilot autonomously manages 50 client accounts across a 504-step synthetic market replay, built and simulated within a focused 1–2 day engineering sprint. It runs as a full portfolio engine—ingesting prices, sizing weights, tracking risk, modeling fees/slippage, and executing trades. Each IPS defines capital, risk tier, equity caps, bond/cash floors, single-asset and sector caps, banned sectors (Tobacco, Gambling, Alcohol, Weapons, Fossil Fuel), and restricted assets, requiring zero breaches despite crashes, faults, missing prices, or concurrent trades.
+WealthPilot manages 50 client accounts across a 504-step synthetic market replay, built in a 1–2 day sprint. It ingests prices, sizes weights, tracks risk, models fees/slippage, and executes trades. Each IPS sets capital, risk tier, equity caps, bond/cash floors, concentration caps, banned sectors (Tobacco, Gambling, Alcohol, Weapons, Fossil Fuel), and restricted assets, requiring zero breaches under crashes, faults, missing prices, or concurrent orders.
 
 ## 2. Solution Approach with Use Case
 WealthPilot runs four stages:
-1. **Setup:** Manage profiles and IPS limits via UI or `clients.csv`.
+1. **Setup:** Manage profiles/IPS rules via UI or `clients.csv`.
 2. **Market Processing:** Deduplicate prices, quarantine missing ticks, compute returns and covariance.
-3. **Multi-Agent Loop:** Every 21 days (or near drift/drawdown limits), `ResearchAgent`, `PortfolioAgent`, `OptimizationAgent`, and `RiskAgent` evaluate returns, drift, weights, volatility, VaR, and concentration.
+3. **Multi-Agent Loop:** Every 21 steps (or near risk limits), `ResearchAgent`, `PortfolioAgent`, `OptimizationAgent`, and `RiskAgent` evaluate returns, drift, weights, volatility, VaR, and concentration.
 4. **Compliance Gate:** `TradeGate` and `ComplianceValidator` approve or block orders before persistence.
 
-Deterministic solvers replace LLMs for allocations and compliance to ensure fast, auditable decisions over a four-regime synthetic market.
+Deterministic solvers replace LLMs in trading and compliance for fast, auditable decisions over a four-regime synthetic market.
 
 ## 3. User Interface Design
-Eight-page React, Vite, Tailwind CSS, and Recharts console backed by FastAPI:
-- **Overview:** AUM, clients, trades, Sharpe, drawdown, breaches, AUM/profile charts.
-- **Clients:** Searchable client/IPS CRUD.
-- **Portfolios:** Holdings vs. targets, IPS guardrails, optimize/rebalance actions.
-- **Agents:** Execution and error logs.
-- **Risk:** Volatility, drawdown, 95% VaR, HHI, sector chart.
-- **Trades:** Manual `TradeGate` testing and CSV export.
-- **Compliance:** Audit ledger (`APPROVED`/`REJECTED`/`QUARANTINED`) with CSV/JSON exports.
-- **Simulation:** Start, pause, resume, reset controls.
+Eight-page React, Vite, Tailwind CSS, and Recharts console on FastAPI: **Overview** (AUM, trades, Sharpe, drawdown, breaches, charts), **Clients** (IPS CRUD), **Portfolios** (holdings vs. targets, IPS guardrails, optimize/rebalance), **Agents** (execution/error logs), **Risk** (volatility, VaR, HHI, sector chart), **Trades** (manual gate tester, CSV export), **Compliance** (audit ledger, CSV/JSON export), and **Simulation** (start, pause, resume, reset).
 
 ## 4. System Architecture & Technical Approach
 `OptimizationAgent` maximizes expected return minus risk-adjusted variance subject to: weights sum to 100%, long-only, 0% on banned sectors/assets, single-asset/sector caps, tighter drawdown equity caps, bond/cash floors, and volatility ceilings with safety cushions. `RiskAgent` checks volatility, HHI, and 95% daily VaR.
